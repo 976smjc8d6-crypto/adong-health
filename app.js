@@ -70,7 +70,25 @@ function updateHome() {
   const state = classify(latest.value, latest.period);
   $("#statusBadge").textContent = state === "steady" ? "✓ 平稳" : state === "high" ? "! 偏高" : "! 偏低";
   $("#statusBadge").style.color = state === "steady" ? "#079c69" : "#d8543f";
+  const meal = getMealSuggestion(state, latest, diff);
+  const mealText = $(".meal-card strong");
+  const mealIcon = $(".meal-art");
+  if (mealText) mealText.textContent = meal.text;
+  if (mealIcon) mealIcon.textContent = meal.icon;
   drawChart("#miniChart", 620, 180);
+}
+
+function getMealSuggestion(state, reading, diff = 0) {
+  const rising = diff > .5;
+  const falling = diff < -.5;
+  if (state === "high") {
+    if (reading.period.includes("后")) return { icon: "🥦", text: "下一餐主食先减量，蔬菜和蛋白质正常吃" };
+    return { icon: "🍚", text: rising ? "主食半碗，青菜两拳，先别加餐" : "主食定量，少油少盐，饭后散步" };
+  }
+  if (state === "low") return { icon: "🍬", text: "先按医生方案处理低血糖，稳定后再吃饭" };
+  if (rising) return { icon: "🥗", text: "血糖在抬头，下一餐主食半碗就好" };
+  if (falling) return { icon: "🥣", text: "趋势在下降，规律吃饭，别空腹太久" };
+  return { icon: "🥗", text: "蔬菜两拳＋蛋白质一掌＋主食半碗" };
 }
 
 function drawChart(selector, width, height) {
@@ -137,7 +155,7 @@ function buildGlucoseFeedback(reading, previous, state) {
   };
   return {
     message: pickVariation(messages[state]),
-    meal: state === "steady" ? "蔬菜两拳＋蛋白质一掌＋主食半碗" : state === "high" ? "主食半碗，蔬菜和蛋白质正常吃" : "先处理低血糖，稳定后按原方案进餐",
+    meal: getMealSuggestion(state, reading, diff).text,
     context: {
       value: reading.value,
       period: reading.period,
@@ -281,16 +299,19 @@ async function renderAdvice() {
 }
 
 function renderRecords() {
-  const list = [...readings].reverse();
+  const list = readings.map((r, index) => ({ r, index })).reverse();
   $("#recordCount").textContent = `${list.length} 次`;
-  $("#recordHistory").innerHTML = list.map((r) => {
+  $("#recordHistory").innerHTML = list.map(({ r, index }) => {
     const state = classify(r.value, r.period);
     const d = new Date(r.time);
     const date = `${d.getMonth() + 1}月${d.getDate()}日 ${formatClock(r.time)}`;
     return `<article class="history-item">
       <div class="history-value"><strong>${r.value.toFixed(1)}</strong><small>mmol/L</small></div>
       <div class="history-detail"><b>${r.period}</b><small>${date} · ${r.medicine}</small></div>
-      <span class="history-state${state === "steady" ? "" : " alert"}">${state === "steady" ? "平稳" : state === "high" ? "偏高" : "偏低"}</span>
+      <div class="history-side">
+        <span class="history-state${state === "steady" ? "" : " alert"}">${state === "steady" ? "平稳" : state === "high" ? "偏高" : "偏低"}</span>
+        <button class="delete-record" data-delete-record="${index}" aria-label="删除这条记录">删除</button>
+      </div>
     </article>`;
   }).join("");
 }
@@ -441,6 +462,21 @@ $("#exportRecords").addEventListener("click", () => {
   link.download = `阿东健康-血糖记录-${new Date().toISOString().slice(0, 10)}.csv`;
   link.click();
   URL.revokeObjectURL(link.href);
+});
+$("#recordHistory").addEventListener("click", (e) => {
+  const button = e.target.closest("[data-delete-record]");
+  if (!button) return;
+  const index = Number(button.dataset.deleteRecord);
+  if (!Number.isInteger(index) || !readings[index]) return;
+  if (readings.length <= 1) return toast("至少保留一条记录");
+  const item = readings[index];
+  const ok = confirm(`删除 ${item.value.toFixed(1)} mmol/L 这条记录吗？`);
+  if (!ok) return;
+  readings.splice(index, 1);
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(readings));
+  updateHome();
+  renderRecords();
+  toast("记录已删除");
 });
 
 updateHome();
