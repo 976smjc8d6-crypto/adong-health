@@ -368,24 +368,29 @@ function compressImage(file) {
 }
 
 async function identifyFoods() {
-  if (!selectedImageData) return false;
+  if (!selectedImageData) return { ok: false, message: "还没有选择照片" };
   try {
     const response = await fetch(apiUrl("/api/vision"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ imageData: selectedImageData })
     });
-    if (!response.ok) throw new Error("vision unavailable");
     const data = await response.json();
-    if (!Array.isArray(data.foods) || !data.foods.length) throw new Error("empty result");
+    if (!response.ok) {
+      if (response.status === 429) return { ok: false, message: data.error || "今天识别次数用完了" };
+      if (response.status === 400) return { ok: false, message: data.error || "照片格式不对，请重新拍" };
+      if (response.status === 503) return { ok: false, message: "AI还没配置好" };
+      return { ok: false, message: data.error ? `AI服务返回错误：${data.error}` : "AI识别服务忙，先用模拟结果" };
+    }
+    if (!Array.isArray(data.foods) || !data.foods.length) return { ok: false, message: "这张图没识别出食材，先用模拟结果" };
     selectedFoods = data.foods.map((food) => evaluateFood({
       name: food.name,
       icon: food.icon || "🥗",
       uncertain: Number(food.confidence || 0) < .65
     }));
-    return true;
+    return { ok: true, message: "" };
   } catch {
-    return false;
+    return { ok: false, message: "手机网络或AI服务暂时没接上，先用模拟结果" };
   }
 }
 
@@ -427,8 +432,8 @@ $("#useDemoPhoto").addEventListener("click", () => { selectedImageData = ""; $("
 $("#analyzeButton").addEventListener("click", async () => {
   go("analyzing");
   const realResult = await identifyFoods();
-  if (!realResult && selectedImageData) toast("AI 尚未连接，已切换为模拟结果");
-  setTimeout(() => { renderFoodChecks(); go("confirm"); }, realResult ? 500 : 1800);
+  if (!realResult.ok && selectedImageData) toast(realResult.message);
+  setTimeout(() => { renderFoodChecks(); go("confirm"); }, realResult.ok ? 500 : 1800);
 });
 $("#foodChecks").addEventListener("click", (e) => { const b=e.target.closest(".food-check");if(!b)return;const f=selectedFoods[Number(b.dataset.index)];f.selected=f.selected===false;renderFoodChecks(); });
 $("#addFoodButton").addEventListener("click", () => $("#addFoodDialog").showModal());
