@@ -2,7 +2,6 @@ const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
 const STORAGE_KEY = "adong-health-readings";
 const SETTINGS_KEY = "adong-health-settings";
-const FOOD_CACHE_KEY = "adong-food-advice-cache";
 const MESSAGE_HISTORY_KEY = "adong-message-history";
 const API_BASE = (window.ADONG_API_BASE || "").replace(/\/$/, "");
 const apiUrl = (path) => `${API_BASE}${path}`;
@@ -22,14 +21,6 @@ let currentPeriod = "空腹";
 let currentMeal = "早餐后";
 let currentMedicine = "已服药";
 let pendingReading = null;
-let selectedImageData = "";
-let selectedFoods = [
-  { name: "上海青", icon: "🥬", level: "推荐", amount: "每餐约两拳，少油烹饪", caution: false },
-  { name: "土豆", icon: "🥔", level: "算主食", amount: "每餐约半拳，米饭相应减少", caution: true },
-  { name: "西红柿", icon: "🍅", level: "可以吃", amount: "一个中等大小", caution: false },
-  { name: "猪肉", icon: "🥩", level: "适量", amount: "熟肉约一掌，优先选瘦肉", caution: true },
-  { name: "山药", icon: "❔", level: "需确认", amount: "识别结果不确定", caution: true, uncertain: true }
-];
 
 function go(name, addHistory = true) {
   const id = `${name}Screen`;
@@ -207,97 +198,6 @@ function savePending() {
   if (settings.autoSpeak) setTimeout(() => speak($("#resultMessage").textContent), 350);
 }
 
-function renderFoodChecks() {
-  $("#foodChecks").innerHTML = selectedFoods.map((f, i) => `<button class="food-check${f.selected === false ? " off" : ""}" data-index="${i}"><span>${f.icon}</span><b>${f.name}${f.uncertain ? " · 不确定" : ""}</b></button>`).join("");
-}
-
-function evaluateFood(food) {
-  const name = food.name;
-  const rules = [
-    { words: ["土豆","山药","红薯","紫薯","地瓜","芋头","玉米","南瓜","莲藕","荸荠","菱角"], level: "算主食", amount: "每餐约半拳，米饭相应减少", caution: true, type: "staple" },
-    { words: ["米饭","大米","糙米","杂粮饭","面条","挂面","意面","馒头","花卷","包子","饺子","馄饨","烧饼","烙饼","年糕","粉条","米粉","米线","粥","燕麦","小米","藜麦"], level: "控制份量", amount: "每餐约半碗，不与薯类叠加", caution: true, type: "staple" },
-    { words: ["猪肉","牛肉","羊肉","鸡肉","鸭肉","鹅肉","排骨","里脊","肉馅","火腿","香肠","腊肉"], level: "适量", amount: "熟肉约一掌，优先瘦肉和清淡做法", caution: true, type: "protein" },
-    { words: ["鱼","虾","蟹","蛤","贝","鱿鱼","章鱼","海参","扇贝"], level: "推荐", amount: "熟食约一掌，清蒸或少油烹饪", caution: false, type: "protein" },
-    { words: ["豆腐","豆干","豆皮","腐竹","千张","黄豆","黑豆","毛豆","鸡蛋","鸭蛋","鹌鹑蛋"], level: "推荐", amount: "每餐约一掌，注意少油少盐", caution: false, type: "protein" },
-    { words: ["牛奶","酸奶","奶酪","奶粉"], level: "适量", amount: "一次一杯，优先无糖或低糖", caution: true, type: "dairy" },
-    { words: ["花生","瓜子","核桃","杏仁","腰果","开心果","芝麻"], level: "少量", amount: "一天一小捧，选择原味", caution: true, type: "fat" },
-    { words: ["苹果","梨","香蕉","橙","橘","柚","葡萄","桃","西瓜","草莓","蓝莓","樱桃","猕猴桃","火龙果","芒果","菠萝","荔枝","龙眼","柿子"], level: "注意份量", amount: "一次约一小拳，放在两餐之间吃", caution: true, type: "fruit" },
-    { words: ["蛋糕","饼干","糖果","巧克力","冰淇淋","雪糕","甜甜圈","薯片","果汁","可乐","奶茶","蜂蜜","果酱"], level: "尽量少吃", amount: "不作为日常加餐，想吃时先询问医生", caution: true, type: "snack" },
-    { words: ["青菜","小白菜","大白菜","娃娃菜","生菜","油麦菜","菠菜","芹菜","韭菜","茼蒿","苋菜","空心菜","西兰花","菜花","花椰菜","黄瓜","西红柿","番茄","茄子","冬瓜","苦瓜","丝瓜","西葫芦","胡萝卜","白萝卜","萝卜","洋葱","青椒","彩椒","豆角","四季豆","荷兰豆","秋葵","蘑菇","香菇","金针菇","杏鲍菇","平菇","木耳","竹笋","莴笋","芦笋","海带","紫菜"], level: "推荐", amount: "每餐约两拳，少油烹饪", caution: false, type: "vegetable" }
-  ];
-  const match = rules.find((rule) => rule.words.some((word) => name.includes(word)));
-  return { ...food, ...(match || { level: "AI查询中", amount: "正在补充这项食材的建议", caution: true, type: "other", needsAi: true }) };
-}
-
-function renderAdviceCards(chosen) {
-  $("#foodAdviceList").innerHTML = chosen.map((f) => `<article class="food-advice${f.caution ? " caution" : ""}"><span>${f.icon}</span><div><h3>${f.name}</h3><p>${f.amount}</p></div><b>${f.level}</b></article>`).join("");
-}
-
-async function enrichUnknownFoods(chosen, glucoseState) {
-  const cache = JSON.parse(localStorage.getItem(FOOD_CACHE_KEY) || "{}");
-  const unknown = chosen.filter((f) => f.needsAi && !cache[f.name]);
-  if (unknown.length) {
-    try {
-      const response = await fetch(apiUrl("/api/food-advice"), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ foods: unknown.map((f) => f.name), glucoseState })
-      });
-      const data = await response.json();
-      if (response.ok && Array.isArray(data.foods)) {
-        data.foods.forEach((item, index) => {
-          if (!item.name || !item.amount || !item.level) return;
-          const originalName = unknown[index]?.name || item.name;
-          cache[originalName] = {
-            type: String(item.type || "other").slice(0, 20),
-            level: String(item.level).slice(0, 12),
-            amount: String(item.amount).slice(0, 60),
-            caution: Boolean(item.caution),
-            needsAi: false
-          };
-        });
-        localStorage.setItem(FOOD_CACHE_KEY, JSON.stringify(cache));
-      }
-    } catch {}
-  }
-  return chosen.map((food) => cache[food.name] ? { ...food, ...cache[food.name] } : food);
-}
-
-async function renderAdvice() {
-  const chosen = selectedFoods.filter((f) => f.selected !== false).map(evaluateFood);
-  const latest = readings.at(-1);
-  const glucoseState = classify(latest.value, latest.period);
-  renderAdviceCards(chosen);
-  const enriched = await enrichUnknownFoods(chosen, glucoseState);
-  renderAdviceCards(enriched);
-  const staples = enriched.filter((f) => f.type === "staple").map((f) => f.name);
-  const vegetables = enriched.filter((f) => f.type === "vegetable").map((f) => f.name);
-  const names = enriched.map((f) => f.name);
-  const foodNames = names.join("、");
-  let summary;
-  if (glucoseState === "high") summary = pickVariation([
-    `老韩同志！${foodNames}已经列队完毕。最近血糖偏高，主食可别偷偷扩编。`,
-    `老韩同志！菜篮审查完成：${foodNames}。今天执行主食定量、少油模式。`,
-    `老韩同志！阿东点完货了：${foodNames}。曲线在提醒我们，饭碗要低调。`
-  ]);
-  else if (staples.length) summary = pickVariation([
-    `老韩同志！${foodNames}搭配不错，不过${staples.join("、")}要占主食名额，米饭别重复报名。`,
-    `老韩同志！菜篮通过初审。${staples.join("、")}算主食，和米饭得共享一个席位。`,
-    `老韩同志！${staples.join("、")}已被阿东划进主食区，饭碗记得给它让点位置。`
-  ]);
-  else if (vegetables.length) summary = pickVariation([
-    `老韩同志！${foodNames}这队蔬菜很争气，再找一份鱼、蛋或豆腐来组队。`,
-    `老韩同志！今天的菜篮绿色指标不错，补一掌蛋白质就更像样了。`,
-    `老韩同志！${vegetables.join("、")}表现优秀，阿东建议再邀请鱼蛋豆腐入席。`
-  ]);
-  else summary = pickVariation([
-    `老韩同志！${foodNames}已经登记，照下面的份量安排，别让同类食物挤成一团。`,
-    `老韩同志！菜篮盘点完毕，份量比阵容更重要，往下看阿东的安排。`
-  ]);
-  $("#foodSummary").textContent = summary;
-  $("#foodGlucose").textContent = `${latest.value.toFixed(1)} · ${glucoseState === "steady" ? "比较平稳" : "需要留意"}`;
-}
-
 function renderRecords() {
   const list = readings.map((r, index) => ({ r, index })).reverse();
   $("#recordCount").textContent = `${list.length} 次`;
@@ -346,54 +246,6 @@ function toast(text) {
   setTimeout(() => $("#toast").classList.remove("show"), 1800);
 }
 
-function compressImage(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = reject;
-    reader.onload = () => {
-      const img = new Image();
-      img.onerror = reject;
-      img.onload = () => {
-        const scale = Math.min(1, 1280 / Math.max(img.width, img.height));
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.round(img.width * scale);
-        canvas.height = Math.round(img.height * scale);
-        canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
-        resolve(canvas.toDataURL("image/jpeg", .76));
-      };
-      img.src = reader.result;
-    };
-    reader.readAsDataURL(file);
-  });
-}
-
-async function identifyFoods() {
-  if (!selectedImageData) return { ok: false, message: "还没有选择照片" };
-  try {
-    const response = await fetch(apiUrl("/api/vision"), {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ imageData: selectedImageData })
-    });
-    const data = await response.json();
-    if (!response.ok) {
-      if (response.status === 429) return { ok: false, message: data.error || "今天识别次数用完了" };
-      if (response.status === 400) return { ok: false, message: data.error || "照片格式不对，请重新拍" };
-      if (response.status === 503) return { ok: false, message: "AI还没配置好" };
-      return { ok: false, message: data.error ? `AI服务返回错误：${data.error}` : "AI识别服务忙，先用模拟结果" };
-    }
-    if (!Array.isArray(data.foods) || !data.foods.length) return { ok: false, message: "这张图没识别出食材，先用模拟结果" };
-    selectedFoods = data.foods.map((food) => evaluateFood({
-      name: food.name,
-      icon: food.icon || "🥗",
-      uncertain: Number(food.confidence || 0) < .65
-    }));
-    return { ok: true, message: "" };
-  } catch {
-    return { ok: false, message: "手机网络或AI服务暂时没接上，先用模拟结果" };
-  }
-}
-
 document.addEventListener("click", (e) => {
   const goButton = e.target.closest("[data-go]");
   if (goButton) go(goButton.dataset.go);
@@ -422,28 +274,6 @@ $("#editValue").addEventListener("click", () => $("#warningDialog").close());
 $("#confirmValue").addEventListener("click", () => { $("#warningDialog").close(); savePending(); });
 $("#speakGreeting").addEventListener("click", () => speak("老韩同志！今天认真记录哦。"));
 $("#speakResult").addEventListener("click", () => speak($("#resultMessage").textContent));
-$("#photoInput").addEventListener("change", async (e) => {
-  const file = e.target.files[0]; if (!file) return;
-  $("#photoPreview").src = URL.createObjectURL(file); $("#cameraFrame").classList.add("has-image"); $("#analyzeButton").disabled = true;
-  selectedImageData = await compressImage(file);
-  $("#analyzeButton").disabled = false;
-});
-$("#useDemoPhoto").addEventListener("click", () => { selectedImageData = ""; $("#cameraFrame").classList.add("has-image"); $("#photoPreview").src = "assets/adong-3d.png"; $("#analyzeButton").disabled = false; toast("已载入原型演示"); });
-$("#analyzeButton").addEventListener("click", async () => {
-  go("analyzing");
-  const realResult = await identifyFoods();
-  if (!realResult.ok && selectedImageData) toast(realResult.message);
-  setTimeout(() => { renderFoodChecks(); go("confirm"); }, realResult.ok ? 500 : 1800);
-});
-$("#foodChecks").addEventListener("click", (e) => { const b=e.target.closest(".food-check");if(!b)return;const f=selectedFoods[Number(b.dataset.index)];f.selected=f.selected===false;renderFoodChecks(); });
-$("#addFoodButton").addEventListener("click", () => $("#addFoodDialog").showModal());
-$("#cancelFood").addEventListener("click", () => $("#addFoodDialog").close());
-$("#addCustomFood").addEventListener("click", () => {
-  const name=$("#customFoodInput").value.trim();if(!name)return;
-  selectedFoods.push(evaluateFood({name,icon:"🥗"}));$("#customFoodInput").value="";$("#addFoodDialog").close();renderFoodChecks();
-});
-$("#confirmFoods").addEventListener("click", () => { renderAdvice(); go("foodResult"); });
-$("#saveBasket").addEventListener("click", () => { toast("已保存到今天的菜篮"); setTimeout(() => go("home"), 900); });
 $("#saveSettings").addEventListener("click", () => {
   const next = {
     fastingMin: Number($("#fastingMin").value),

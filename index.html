@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#2f80ed">
   <title>阿东健康</title>
-  <link rel="stylesheet" href="styles.css?v=6">
+  <link rel="stylesheet" href="styles.css?v=9">
 </head>
 <body>
   <div class="phone-app">
@@ -35,9 +35,6 @@
           <button class="action-card coral" data-go="record">
             <span class="action-icon">＋</span><span><strong>记录血糖</strong><small>快速记录</small></span>
           </button>
-          <button class="action-card green" data-go="camera">
-            <span class="action-icon">▣</span><span><strong>AI拍照识菜</strong><small>拍一拍 立刻识别</small></span>
-          </button>
         </div>
 
         <section class="trend-card">
@@ -45,10 +42,10 @@
           <svg id="miniChart" viewBox="0 0 620 180" role="img" aria-label="最近七天血糖趋势"></svg>
         </section>
 
-        <button class="meal-card" data-go="foodResult">
+        <div class="meal-card">
           <span class="meal-art">🥗</span>
           <span><small>下一餐建议</small><strong>半碗杂粮饭＋鱼＋两份蔬菜</strong></span><b>›</b>
-        </button>
+        </div>
       </main>
     </section>
 
@@ -96,53 +93,6 @@
       </main>
     </section>
 
-    <section class="screen sub-screen camera-screen" id="cameraScreen">
-      <header class="sub-header"><button class="back-btn" data-back>‹</button><h1>AI拍照识菜</h1><span></span></header>
-      <main class="sub-content">
-        <p class="step-label">STEP 01 / 拍摄</p><h2 class="question">把今天买的菜放在一起拍</h2>
-        <label class="camera-frame" id="cameraFrame">
-          <input type="file" id="photoInput" accept="image/*" capture="environment">
-          <img id="photoPreview" alt="">
-          <span class="scan-corner tl"></span><span class="scan-corner tr"></span><span class="scan-corner bl"></span><span class="scan-corner br"></span>
-          <div class="camera-placeholder"><b>▣</b><span>点击拍照或选择照片</span></div>
-        </label>
-        <div class="camera-tip"><img src="assets/adong-3d.png" alt=""><p><strong>阿东提示</strong>尽量把袋子打开，别让菜互相挡住。</p></div>
-        <button class="primary-btn" id="analyzeButton" disabled>开始识别</button>
-        <button class="text-action" id="useDemoPhoto">没有照片？体验模拟识别</button>
-      </main>
-    </section>
-
-    <section class="screen sub-screen analyzing-screen" id="analyzingScreen">
-      <main>
-        <div class="scanner"><img src="assets/adong-3d.png" alt="阿东正在识别"><i></i></div>
-        <p class="step-label">AI VISION / 原型模拟</p><h1>正在看看菜篮子……</h1><p id="scanProgress">正在分析食材轮廓</p>
-        <div class="progress"><span></span></div>
-      </main>
-    </section>
-
-    <section class="screen sub-screen" id="confirmScreen">
-      <header class="sub-header"><button class="back-btn" data-go="camera">‹</button><h1>确认食材</h1><span></span></header>
-      <main class="sub-content">
-        <p class="step-label">STEP 02 / 确认</p><h2 class="question">阿东识别到这些</h2>
-        <p class="muted">请确认一下，认错了可以直接取消。</p>
-        <div class="food-checks" id="foodChecks"></div>
-        <button class="add-food" id="addFoodButton">＋ 添加漏掉的食材</button>
-        <div class="prototype-note">当前为交互原型，识别结果是模拟数据。</div>
-        <button class="primary-btn" id="confirmFoods">确认，看看怎么吃</button>
-      </main>
-    </section>
-
-    <section class="screen sub-screen" id="foodResultScreen">
-      <header class="sub-header"><button class="back-btn" data-back>‹</button><h1>今天怎么吃</h1><span></span></header>
-      <main class="sub-content food-results">
-        <div class="context-bar"><span>最近血糖</span><strong id="foodGlucose">6.8 · 比较平稳</strong></div>
-        <div class="adong-summary"><img src="assets/adong-3d.png" alt=""><p id="foodSummary">老韩同志！阿东正在整理今天的菜篮。</p></div>
-        <div id="foodAdviceList"></div>
-        <p class="disclaimer">份量为一般饮食参考，不替代医生给您的个体化方案。</p>
-        <div class="two-actions"><button class="secondary-btn" data-go="camera">重新拍照</button><button class="primary-btn" id="saveBasket">保存到菜篮</button></div>
-      </main>
-    </section>
-
     <section class="screen sub-screen" id="trendScreen">
       <header class="sub-header"><button class="back-btn" data-back>‹</button><h1>血糖趋势</h1><span></span></header>
       <main class="sub-content">
@@ -181,20 +131,19 @@
           </div>
         </section>
         <label class="setting-toggle"><span><strong>保存后自动朗读</strong><small>由系统中文语音朗读阿东反馈</small></span><input id="autoSpeak" type="checkbox"></label>
-        <div class="settings-panel api-status"><span>AI 识菜服务</span><strong id="apiStatus">尚未连接</strong></div>
+        <div class="settings-panel api-status"><span>AI 文案服务</span><strong id="apiStatus">尚未连接</strong></div>
         <button class="primary-btn" id="saveSettings">保存设置</button>
       </main>
     </section>
 
     <dialog id="warningDialog"><h2>请确认数值</h2><p id="warningText"></p><div class="two-actions"><button class="secondary-btn" id="editValue">再检查一下</button><button class="primary-btn" id="confirmValue">确认保存</button></div></dialog>
-    <dialog id="addFoodDialog"><h2>添加一种食材</h2><input id="customFoodInput" placeholder="例如：豆腐"><div class="two-actions"><button class="secondary-btn" id="cancelFood">取消</button><button class="primary-btn" id="addCustomFood">添加</button></div></dialog>
     <div class="toast" id="toast"></div>
 
     <nav class="bottom-nav" id="bottomNav">
-      <button class="selected" data-go="home"><span>⌂</span>今天</button><button data-go="camera"><span>▣</span>菜篮</button><button data-go="trend"><span>↗</span>趋势</button><button data-go="records"><span>▤</span>记录</button>
+      <button class="selected" data-go="home"><span>⌂</span>今天</button><button data-go="trend"><span>↗</span>趋势</button><button data-go="records"><span>▤</span>记录</button>
     </nav>
   </div>
-  <script src="config.js?v=6"></script>
-  <script src="app.js?v=6"></script>
+  <script src="config.js?v=9"></script>
+  <script src="app.js?v=9"></script>
 </body>
 </html>
